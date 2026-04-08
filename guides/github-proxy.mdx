@@ -1,0 +1,140 @@
+---
+title: "GitHub proxy"
+description: "Bypass GitHub API rate limits with automatic proxy fallback for metadata lookups."
+keywords: ["GitHub", "rate limit", "proxy", "gh-proxy", "API", "forge"]
+---
+
+GitHub's unauthenticated REST API allows 60 requests per hour per IP address.
+If you run `check` or `update` frequently, or manage many GitHub-hosted apps,
+you can hit that limit quickly. fp-appimage-updater handles this with an
+automatic proxy fallback for GitHub metadata lookups.
+
+## How it works
+
+When fp-appimage-updater detects a `403` or `429` rate-limit response from the
+GitHub API, it retries the metadata request through one or more proxy base URLs
+before giving up. The proxy is used **only** for the GitHub Releases API call
+that reads the tag name and asset list. The actual AppImage download always
+uses the direct GitHub asset URL — the proxy never touches your binary.
+
+<Note>
+  The proxy is used exclusively for GitHub API metadata calls (`api.github.com`).
+  Download URLs (`github.com/releases/download/...`) always go direct regardless
+  of proxy settings. This keeps bandwidth usage and proxy load minimal.
+</Note>
+
+## Configuration
+
+### Global config (`config.yml`)
+
+```yaml
+github_proxy: true
+github_proxy_prefix: "all"
+```
+
+`github_proxy: true` enables the proxy fallback. This is the default.
+
+`github_proxy_prefix: "all"` tells fp-appimage-updater to try every built-in
+proxy in order until one succeeds. This is also the default when
+`github_proxy` is enabled.
+
+### Specify a single proxy
+
+```yaml
+github_proxy: true
+github_proxy_prefix: "https://gh-proxy.com/"
+```
+
+### Try multiple proxies in order
+
+```yaml
+github_proxy: true
+github_proxy_prefix:
+  - "https://gh-proxy.com/"
+  - "https://corsproxy.io/?"
+  - "https://api.allorigins.win/raw?url="
+```
+
+fp-appimage-updater tries each prefix in order and stops at the first
+successful response.
+
+### Per-app override
+
+You can enable or disable the proxy for a specific app regardless of the global
+setting:
+
+```yaml
+name: hydra-launcher
+strategy:
+  strategy: forge
+  repository: https://github.com/hydralauncher/hydra
+  asset_match: "hydralauncher-*.AppImage"
+github_proxy: true
+github_proxy_prefix: "https://gh-proxy.com/"
+```
+
+Or disable the proxy for one app while leaving it enabled globally:
+
+```yaml
+name: my-app
+strategy:
+  strategy: forge
+  repository: https://github.com/example/my-app
+  asset_match: "*.AppImage"
+github_proxy: false
+```
+
+## The `"all"` value
+
+When `github_proxy_prefix` is set to `"all"`, fp-appimage-updater iterates
+through its built-in list of known compatible proxies in order. This is the
+recommended default because it maximises the chance of a successful fallback
+without requiring you to maintain a proxy list manually.
+
+```yaml
+github_proxy_prefix: "all"
+```
+
+If every proxy in the built-in list is also rate-limited or unreachable,
+fp-appimage-updater reports the error and moves on. Updating the problematic
+app is retried on the next run.
+
+## Rate-limit cooldown
+
+When a rate limit is hit and the GitHub API response includes a `Retry-After`
+or `X-RateLimit-Reset` header, fp-appimage-updater stores the retry window in
+its state cache and skips that app on subsequent runs until the window expires.
+This prevents wasted requests.
+
+To check the current status of all apps including any skipped ones:
+
+```bash
+fp-appimage-updater check
+```
+
+To ignore the cooldown and attempt all apps regardless:
+
+```yaml
+# config.yml — global override
+respect_rate_limits: false
+```
+
+Or per app:
+
+```yaml
+name: my-app
+strategy:
+  strategy: forge
+  repository: https://github.com/example/my-app
+  asset_match: "*.AppImage"
+respect_rate_limits: false
+```
+
+<Tip>
+  If you have a GitHub personal access token and are using fp-appimage-updater
+  in a CI or scripted environment, you can disable the proxy entirely with
+  `github_proxy: false`. Authenticated requests have a much higher rate limit
+  (5,000 requests/hour), so the proxy fallback adds unnecessary overhead.
+  Token-based authentication is not currently a built-in feature, but the
+  unauthenticated limit is rarely reached with the proxy enabled.
+</Tip>

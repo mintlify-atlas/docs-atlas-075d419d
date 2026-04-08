@@ -1,0 +1,138 @@
+---
+title: "App recipes"
+description: "Define apps with YAML recipe files that tell fp-appimage-updater where to find and how to update each AppImage."
+---
+
+Each app you want to manage is described by a YAML recipe file. Recipes live in the `apps/` subdirectory of your configuration folder.
+
+## Directory structure
+
+```
+~/.config/fp-appimage-updater/
+├── config.yml
+└── apps/
+    ├── whatpulse.yml          # Simple recipe: single file
+    ├── hydra-launcher.yml
+    ├── curseforge.yml
+    └── hayase/                # Compound recipe: directory with main.yml + script
+        ├── main.yml
+        └── resolver.sh
+```
+
+A recipe can be either:
+
+- **`appname.yml`** — a single file, suitable for `forge` and `direct` strategies.
+- **`appname/`** — a directory containing at minimum a `main.yml` (or any `.yml` file), used when the recipe also ships a companion shell script for the `script` strategy.
+
+<Tip>
+  Per-app fields always override the corresponding global setting from `config.yml`. Fields omitted from a recipe inherit the global default.
+</Tip>
+
+## Scaffolding a recipe
+
+Generate a starter recipe for an app with a chosen strategy:
+
+```bash
+fp-appimage-updater init --app <name> --strategy <forge|direct|script>
+```
+
+Use `--force` to overwrite an existing recipe.
+
+## Fields
+
+### Identity
+
+<ParamField path="name" type="string" required>
+  App identifier. Used to name the stored AppImage file (via `naming_format`), create symlinks, and reference the app in CLI commands like `fp-appimage-updater update <name>`.
+</ParamField>
+
+### Strategy
+
+<ParamField path="strategy" type="object" required>
+  Defines how the updater resolves and downloads the latest version. See [Update strategies](/configuration/update-strategies) for full documentation on each strategy type.
+</ParamField>
+
+### Delta downloads
+
+<ParamField path="zsync" type="boolean | string">
+  Enable zsync delta downloads, which transfer only the bytes that changed between versions.
+
+  - `true` — auto-detect the zsync URL by appending `.zsync` to the asset download URL.
+  - A URL string — use an explicit zsync URL.
+
+  Requires `zsync` to be installed and available on `PATH`. Run `fp-appimage-updater doctor` to check.
+</ParamField>
+
+### Per-app overrides
+
+All fields below override the matching global setting for this app only.
+
+<ParamField path="integration" type="boolean">
+  Override `manage_desktop_files` for this app. Set to `false` to skip desktop file extraction and installation for a specific app even when the global default is `true`.
+</ParamField>
+
+<ParamField path="create_symlink" type="boolean">
+  Override `create_symlinks` for this app.
+</ParamField>
+
+<ParamField path="segmented_downloads" type="boolean">
+  Override `segmented_downloads` for this app.
+</ParamField>
+
+<ParamField path="respect_rate_limits" type="boolean">
+  Override `respect_rate_limits` for this app.
+</ParamField>
+
+<ParamField path="github_proxy" type="boolean">
+  Override `github_proxy` for this app. Only applies to `forge` recipes pointing at GitHub.
+</ParamField>
+
+<ParamField path="github_proxy_prefix" type="string | string[]">
+  Override `github_proxy_prefix` for this app. Accepts a single URL, an array of URLs, or `"all"`.
+</ParamField>
+
+<ParamField path="storage_dir" type="string">
+  Store this app's AppImage in a different directory instead of the global `storage_dir`.
+</ParamField>
+
+## Example recipes
+
+### GitHub release (forge)
+
+```yaml hydra-launcher.yml
+name: hydra-launcher
+strategy:
+  strategy: forge
+  repository: https://github.com/hydralauncher/hydra
+  asset_match: "hydralauncher-*.AppImage"
+```
+
+### GitHub release with zsync delta downloads
+
+```yaml linuxtoys.yml
+name: linuxtoys
+strategy:
+  strategy: forge
+  repository: https://github.com/pkgforge-dev/LinuxToys-AppImage
+  asset_match: "LinuxToys-*-anylinux-x86_64.AppImage"
+zsync: true
+```
+
+### Direct URL
+
+```yaml whatpulse.yml
+name: whatpulse
+strategy:
+  strategy: direct
+  url: "https://releases.whatpulse.org/latest/linux/whatpulse-linux-latest_amd64.AppImage"
+  check_method: etag
+```
+
+### Custom script
+
+```yaml hayase/main.yml
+name: hayase
+strategy:
+  strategy: script
+  script_path: ./resolver.sh
+```

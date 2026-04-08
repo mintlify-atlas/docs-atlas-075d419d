@@ -1,0 +1,229 @@
+---
+title: "Update strategies"
+description: "Choose how fp-appimage-updater checks for and downloads updates for each app."
+---
+
+Every app recipe must include a `strategy` block that tells the updater where to find the latest version and how to download it. Three strategies are available.
+
+<Tabs>
+  <Tab title="Forge">
+    ## Forge strategy
+
+    Use `forge` for apps published as GitHub, GitLab, Gitea, or Forgejo release assets. The updater queries the releases API, matches the asset filename against a glob pattern, and downloads the result.
+
+    For `github.com` and `gitlab.com`, the platform is recognized automatically. For self-hosted Gitea and Forgejo instances, the updater auto-detects the platform on the first run by probing the forge's swagger endpoint, then caches the result.
+
+    ### Fields
+
+    <ParamField path="strategy" type="string" required default="forge">
+      Must be `forge`.
+    </ParamField>
+
+    <ParamField path="repository" type="string" required>
+      Full URL to the GitHub, GitLab, Gitea, or Forgejo repository. Examples:
+
+      - `https://github.com/hydralauncher/hydra`
+      - `https://gitlab.com/mygroup/myproject`
+      - `https://gitea.example.com/user/myapp`
+      - `https://codeberg.org/user/myapp` (Forgejo instance)
+    </ParamField>
+
+    <ParamField path="asset_match" type="string" required>
+      Glob pattern matched against release asset filenames. The first asset that matches is downloaded. Use `*` as a wildcard.
+
+      Examples: `"*-amd64.AppImage"`, `"hydralauncher-*.AppImage"`, `"*-x86_64.AppImage"`
+    </ParamField>
+
+    ### Per-app network options
+
+    These fields can be set directly on the recipe (not inside the `strategy` block) to override global defaults for this app.
+
+    <ParamField path="github_proxy" type="boolean">
+      Retry GitHub release API lookups through a proxy when rate-limited. The actual asset download still goes directly to GitHub.
+    </ParamField>
+
+    <ParamField path="github_proxy_prefix" type="string | string[]">
+      Proxy base URL(s) to use. Accepts a single URL, an array tried in order, or `"all"` to try every built-in proxy.
+    </ParamField>
+
+    <ParamField path="respect_rate_limits" type="boolean">
+      Skip this app when a rate-limit response is cached. Defaults to `true`.
+    </ParamField>
+
+    ### GitHub example
+
+    ```yaml hydra-launcher.yml
+    name: hydra-launcher
+    strategy:
+      strategy: forge
+      repository: https://github.com/hydralauncher/hydra
+      asset_match: "hydralauncher-*.AppImage"
+    ```
+
+    ### GitLab example
+
+    For GitLab repositories, the forge resolver uses the permalink latest API at
+    `https://gitlab.com/api/v4/projects/<project-path>/releases/permalink/latest`,
+    reads `assets.links`, and prefers `direct_asset_url` when available.
+
+    ```yaml myapp.yml
+    name: myapp
+    strategy:
+      strategy: forge
+      repository: https://gitlab.com/mygroup/myapp
+      asset_match: "*-x86_64.AppImage"
+    ```
+
+    ### Gitea and Forgejo example
+
+    Self-hosted Gitea and Forgejo instances are also supported. The platform is detected automatically by probing the forge's swagger endpoint on the first check and cached for subsequent runs.
+
+    ```yaml myapp.yml
+    name: myapp
+    strategy:
+      strategy: forge
+      repository: https://codeberg.org/user/myapp
+      asset_match: "*.AppImage"
+    ```
+
+    <Note>
+      Add `zsync: true` to any forge recipe to enable delta downloads. When the release server provides a `.zsync` file alongside the AppImage, only the changed bytes are transferred. See [App recipes — zsync](/configuration/app-recipes#delta-downloads).
+    </Note>
+  </Tab>
+
+  <Tab title="Direct">
+    ## Direct strategy
+
+    Use `direct` when the app publishes a static URL that always redirects to or serves the latest version. The updater sends an HTTP `HEAD` request to check whether the remote file has changed since the last download, using either an ETag or a `Last-Modified` header.
+
+    ### Fields
+
+    <ParamField path="strategy" type="string" required default="direct">
+      Must be `direct`.
+    </ParamField>
+
+    <ParamField path="url" type="string" required>
+      The static download URL that always points to the latest AppImage.
+    </ParamField>
+
+    <ParamField path="check_method" type="string" required>
+      HTTP header used to detect changes. One of:
+
+      - `etag` — compare the `ETag` response header. Most reliable when the server generates a new ETag on every new upload.
+      - `last-modified` — compare the `Last-Modified` response header. Use this when the server does not return an `ETag`.
+    </ParamField>
+
+    ### When to use etag vs last-modified
+
+    | Situation | Recommended method |
+    |---|---|
+    | Server returns a consistent `ETag` per file version | `etag` |
+    | Server rotates `ETag` values unpredictably | `last-modified` |
+    | Server provides no `ETag` header | `last-modified` |
+    | Server provides neither header | Either (updates will always trigger) |
+
+    ### Example
+
+    ```yaml whatpulse.yml
+    name: whatpulse
+    strategy:
+      strategy: direct
+      url: "https://releases.whatpulse.org/latest/linux/whatpulse-linux-latest_amd64.AppImage"
+      check_method: etag
+    ```
+
+    ```yaml curseforge.yml
+    name: curseforge
+    strategy:
+      strategy: direct
+      url: "https://curseforge.overwolf.com/downloads/curseforge-latest-linux.AppImage"
+      check_method: etag
+    ```
+
+    <Note>
+      Add `zsync: true` to a direct recipe to enable delta downloads when the server provides a `.zsync` file at the same URL with a `.zsync` extension appended.
+    </Note>
+  </Tab>
+
+  <Tab title="Script">
+    ## Script strategy
+
+    Use `script` when neither `forge` nor `direct` covers the app's release mechanism. You provide a Bash script that resolves the latest download URL and version string at runtime.
+
+    This is the most flexible strategy: you can parse custom APIs, scrape release pages, or apply any logic your shell can express.
+
+    ### Fields
+
+    <ParamField path="strategy" type="string" required default="script">
+      Must be `script`.
+    </ParamField>
+
+    <ParamField path="script_path" type="string" required>
+      Path to the resolver script, relative to the recipe file. Convention is to place it in a directory alongside the recipe and reference it as `./resolver.sh`.
+    </ParamField>
+
+    ### Script output format
+
+    <Warning>
+      The script must print exactly two lines to stdout:
+
+      1. The full download URL for the latest AppImage
+      2. A version string used to detect whether an update is needed
+
+      Any extra output or missing lines will cause the updater to fail for that app.
+    </Warning>
+
+    ```bash
+    # Line 1: download URL
+    echo "https://example.org/my-app-1.2.3.AppImage"
+    # Line 2: version string
+    echo "1.2.3"
+    ```
+
+    The updater compares the version string from the script against the cached value from the previous run. If they differ, a new download is triggered.
+
+    ### Example recipe and script
+
+    The recipe references the script by relative path:
+
+    ```yaml hayase/main.yml
+    name: hayase
+    strategy:
+      strategy: script
+      script_path: ./resolver.sh
+    ```
+
+    The script fetches version metadata from the app's update API and constructs the download URL:
+
+    ```bash hayase/resolver.sh
+    #!/usr/bin/env bash
+
+    set -e
+
+    # Fetch the YAML definition
+    YAML_DATA=$(curl -sL "https://api.hayase.watch/files/latest-linux.yml")
+
+    VERSION=$(echo "$YAML_DATA" | grep "^version:" | awk '{print $2}')
+    FILENAME=$(echo "$YAML_DATA" | grep "'linux-hayase-.*-linux.AppImage'" || echo "$YAML_DATA" | grep 'path:' | awk '{print $2}')
+
+    if [ -z "$FILENAME" ]; then
+      FILENAME="linux-hayase-${VERSION}-linux.AppImage"
+    fi
+
+    DOWNLOAD_URL="https://api.hayase.watch/files/${FILENAME}"
+
+    echo "$DOWNLOAD_URL"
+    echo "$VERSION"
+    ```
+
+    Scaffold a script recipe and a starter `resolver.sh` in one command:
+
+    ```bash
+    fp-appimage-updater init --app hayase --strategy script
+    ```
+
+    <Note>
+      Add `zsync: true` to a script recipe to enable delta downloads. The updater appends `.zsync` to the URL on line 1 of your script's output and attempts a zsync transfer when the file is available.
+    </Note>
+  </Tab>
+</Tabs>

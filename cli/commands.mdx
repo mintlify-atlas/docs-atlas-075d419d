@@ -1,0 +1,282 @@
+---
+title: "Commands"
+description: "Complete reference for every fp-appimage-updater command."
+---
+
+All commands follow the structure:
+
+```bash
+fp-appimage-updater [OPTIONS] <COMMAND>
+```
+
+[Global options](/cli/global-options) such as `--json` and `--config` are placed before the subcommand name. Each command may also accept its own flags and optional positional arguments documented below.
+
+<AccordionGroup>
+
+  <Accordion title="init">
+
+    Initialize starter configuration files for the global config or an app recipe. Running `init` is the fastest way to get a valid YAML scaffold that you can then edit before running `validate`.
+
+    ```bash
+    fp-appimage-updater init [FLAGS]
+    ```
+
+    **Flags**
+
+    | Flag | Description |
+    |------|-------------|
+    | `--global` | Create the global `config.yml` in the config directory. |
+    | `--app <name>` | Create a recipe scaffold for the named app inside `apps/`. |
+    | `--strategy <direct\|forge\|script>` | Strategy type to use in the generated recipe (default: `direct`). |
+    | `--force` | Overwrite files that already exist instead of skipping them. |
+
+    **Examples**
+
+    ```bash
+    # Create the global config.yml
+    fp-appimage-updater init --global
+
+    # Create a recipe scaffold using the forge strategy
+    fp-appimage-updater init --app myapp --strategy forge
+
+    # Overwrite an existing recipe with a fresh direct-strategy scaffold
+    fp-appimage-updater init --app myapp --strategy direct --force
+    ```
+
+  </Accordion>
+
+  <Accordion title="validate">
+
+    Parse and validate all app recipe files in the configured apps directory, or validate a single recipe by app name. Use this after editing a recipe to catch syntax and schema errors before running `update`.
+
+    ```bash
+    fp-appimage-updater validate [APP_NAME]
+    ```
+
+    **Arguments**
+
+    | Argument | Description |
+    |----------|-------------|
+    | `APP_NAME` | Optional. Name of a single app to validate. Omit to validate all configured recipes. |
+
+    **Examples**
+
+    ```bash
+    # Validate all recipes
+    fp-appimage-updater validate
+
+    # Validate only the 'myapp' recipe
+    fp-appimage-updater validate myapp
+    ```
+
+  </Accordion>
+
+  <Accordion title="doctor">
+
+    Run a health check on your local setup. Doctor reports the status of each of the following:
+
+    - Config directory
+    - Apps directory
+    - Global `config.yml`
+    - State directory
+    - Number of successfully parsed recipes
+    - Number of recipes that failed to parse
+    - Whether `zsync` is available on `PATH`
+
+    ```bash
+    fp-appimage-updater doctor
+    ```
+
+    Each item is reported as `ok` or `warn`. If any recipes failed to parse, the human output includes a tip to run `validate` for detailed error messages.
+
+    **Examples**
+
+    ```bash
+    fp-appimage-updater doctor
+
+    # Machine-readable output
+    fp-appimage-updater --json doctor
+    ```
+
+  </Accordion>
+
+  <Accordion title="list">
+
+    List all configured apps and their current local status, including the installed version, desktop integration state, and whether a symlink is present.
+
+    ```bash
+    fp-appimage-updater list
+    ```
+
+    **Examples**
+
+    ```bash
+    fp-appimage-updater list
+
+    # Machine-readable output
+    fp-appimage-updater --json list
+    ```
+
+  </Accordion>
+
+  <Accordion title="check">
+
+    Check whether newer versions are available for all configured apps, or for a single app. The command runs checks concurrently and reports the local version, remote version, and download URL for each app that has an update available.
+
+    The output also includes capability hints when available, such as whether the remote server supports byte-range segmented downloads or which resolver metadata was used to compare versions.
+
+    Apps that have been rate-limited since the last run are reported with a retry time and skipped unless `respect_rate_limits` is disabled.
+
+    ```bash
+    fp-appimage-updater check [APP_NAME]
+    ```
+
+    **Arguments**
+
+    | Argument | Description |
+    |----------|-------------|
+    | `APP_NAME` | Optional. Name of a single app to check. Omit to check all configured apps. |
+
+    **Examples**
+
+    ```bash
+    # Check all apps
+    fp-appimage-updater check
+
+    # Check a single app
+    fp-appimage-updater check myapp
+
+    # Machine-readable output
+    fp-appimage-updater --json check
+    ```
+
+  </Accordion>
+
+  <Accordion title="update">
+
+    Download and install the latest version for all configured apps, or for a single app. Each app is checked for a newer version first, then downloaded only if an update is available.
+
+    Downloads are scheduled concurrently with a per-provider cap to avoid overloading a single host. Successful updates print the elapsed time in seconds. Rate-limited apps are skipped and their retry window is saved for the next run.
+
+    ```bash
+    fp-appimage-updater update [APP_NAME] [FLAGS]
+    ```
+
+    **Arguments**
+
+    | Argument | Description |
+    |----------|-------------|
+    | `APP_NAME` | Optional. Name of a single app to update. Omit to update all configured apps. |
+
+    **Flags**
+
+    | Flag | Description |
+    |------|-------------|
+    | `--self-update` | After updating apps, also update the `fp-appimage-updater` binary itself. |
+
+    **Examples**
+
+    ```bash
+    # Update all apps
+    fp-appimage-updater update
+
+    # Update a single app
+    fp-appimage-updater update myapp
+
+    # Update all apps and then update the tool itself
+    fp-appimage-updater update --self-update
+    ```
+
+  </Accordion>
+
+  <Accordion title="remove">
+
+    Remove an app's binary, symlink, extracted icons, and `.desktop` file. You must provide either an app name or `--all`.
+
+    ```bash
+    fp-appimage-updater remove [APP_NAME] [FLAGS]
+    ```
+
+    **Arguments**
+
+    | Argument | Description |
+    |----------|-------------|
+    | `APP_NAME` | Name of the app to remove. Required unless `--all` is used. |
+
+    **Flags**
+
+    | Flag | Description |
+    |------|-------------|
+    | `-a`, `--all` | Remove all configured apps. |
+
+    **Examples**
+
+    ```bash
+    # Remove a single app
+    fp-appimage-updater remove myapp
+
+    # Remove every configured app
+    fp-appimage-updater remove -a
+
+    # Machine-readable output
+    fp-appimage-updater --json remove myapp
+    ```
+
+  </Accordion>
+
+  <Accordion title="self-update">
+
+    Update the `fp-appimage-updater` binary itself by fetching the latest release from the official repository. The current version is compared against the latest available tag and the binary is replaced in-place if a newer version exists.
+
+    ```bash
+    fp-appimage-updater self-update [FLAGS]
+    ```
+
+    **Flags**
+
+    | Flag | Description |
+    |------|-------------|
+    | `--pre-release` | Include pre-release versions when checking for updates. |
+
+    **Examples**
+
+    ```bash
+    # Update to the latest stable release
+    fp-appimage-updater self-update
+
+    # Update to the latest release, including pre-releases
+    fp-appimage-updater self-update --pre-release
+    ```
+
+  </Accordion>
+
+  <Accordion title="completion">
+
+    Generate shell completion scripts and print them to stdout. Source the output or append it to your shell's init file to enable tab completion for all commands and flags.
+
+    ```bash
+    fp-appimage-updater completion [SHELL]
+    ```
+
+    **Arguments**
+
+    | Argument | Description |
+    |----------|-------------|
+    | `SHELL` | Shell to generate completions for. Accepts `bash`, `zsh`, or `fish`. Defaults to `bash`. |
+
+    **Examples**
+
+    ```bash
+    # Print bash completions (default)
+    fp-appimage-updater completion bash
+
+    # Append zsh completions to your .zshrc
+    fp-appimage-updater completion zsh >> ~/.zshrc
+
+    # Write fish completions to the fish completions directory
+    fp-appimage-updater completion fish > ~/.config/fish/completions/fp-appimage-updater.fish
+    ```
+
+  </Accordion>
+
+</AccordionGroup>

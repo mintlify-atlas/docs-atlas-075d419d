@@ -1,0 +1,108 @@
+---
+title: "Systemd timers"
+description: "Automate background updates with systemd"
+---
+
+The quick-install script sets up a systemd timer automatically, so `fp-appimage-updater update` runs in the background without any manual scheduling.
+
+## Timer and service units
+
+The timer fires 15 minutes after boot and every 12 hours thereafter. `Persistent=true` means that if the machine was off during a scheduled run, the timer catches up on the next boot.
+
+```ini fp-appimage-updater.timer
+[Unit]
+Description=FP AppImage Updater Background Timer
+Documentation=https://github.com/fptbb/fp-appimage-updater
+
+[Timer]
+# Run 15 minutes after boot, and then every 12 hours
+OnBootSec=15min
+OnUnitActiveSec=12h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+The service unit runs `fp-appimage-updater update` as a one-shot process. The timeout is generous to accommodate large AppImage downloads on slow connections.
+
+```ini fp-appimage-updater.service
+[Unit]
+Description=FP AppImage Updater Service
+Documentation=https://github.com/fptbb/fp-appimage-updater
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/fp-appimage-updater update
+# Give generous limits for downloading massive AppImages
+TimeoutStartSec=3600
+
+[Install]
+WantedBy=default.target
+```
+
+## Installation scope
+
+The install script selects a scope automatically based on your environment, but you can force either with `--user` or `--system`.
+
+<Tabs>
+  <Tab title="User scope (default)">
+    Unit files are installed to `~/.config/systemd/user/`. Use `systemctl --user` for all management commands.
+
+    ```bash
+    # Default installation — no flags needed
+    curl -sL fau.fpt.icu/i | bash
+    ```
+
+    <Warning>
+      Never use `sudo` with user-scope systemd commands. Running `sudo systemctl --user ...` operates on root's user session, not yours.
+    </Warning>
+  </Tab>
+  <Tab title="System scope">
+    Unit files are installed to `/usr/lib/systemd/system/`. The script must be run with `sudo` and requires write access to `/usr/bin` and `/usr/lib/systemd/system/`.
+
+    ```bash
+    curl -sL fau.fpt.icu/i | sudo bash -s -- --system
+    ```
+
+    <Note>
+      If installed system-wide, drop `--user` from every `systemctl` command and prefix with `sudo` instead.
+    </Note>
+  </Tab>
+</Tabs>
+
+## Common commands
+
+| Action | User scope | System scope |
+|--------|-----------|--------------|
+| Check timer status | `systemctl --user status fp-appimage-updater.timer` | `sudo systemctl status fp-appimage-updater.timer` |
+| View logs (last 50 lines) | `journalctl --user -u fp-appimage-updater.service -n 50` | `sudo journalctl -u fp-appimage-updater.service -n 50` |
+| Enable and start | `systemctl --user enable --now fp-appimage-updater.timer` | `sudo systemctl enable --now fp-appimage-updater.timer` |
+| Stop and disable | `systemctl --user disable --now fp-appimage-updater.timer` | `sudo systemctl disable --now fp-appimage-updater.timer` |
+| Run once immediately | `systemctl --user start fp-appimage-updater.service` | `sudo systemctl start fp-appimage-updater.service` |
+
+## Skipping timer installation
+
+Pass `--no-systemd` to install only the binary without configuring any timers:
+
+```bash
+curl -sL fau.fpt.icu/i | bash -s -- --no-systemd
+```
+
+You can then run updates manually on your own schedule:
+
+```bash
+fp-appimage-updater update
+```
+
+## Uninstalling
+
+The uninstall flag disables all active timers and removes the binary and unit files across both user and system scopes:
+
+```bash
+curl -sL fau.fpt.icu/i | bash -s -- --uninstall
+```
+
+App binaries and YAML recipes in `~/.config/fp-appimage-updater/` are left intact so you can reinstall without losing your configuration.

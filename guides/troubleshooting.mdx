@@ -1,0 +1,232 @@
+---
+title: "Troubleshooting"
+description: "Diagnose and fix common issues with fp-appimage-updater."
+keywords: ["troubleshooting", "debug", "error", "fix", "PATH", "rate limit", "desktop", "doctor"]
+---
+
+<AccordionGroup>
+  <Accordion title="Apps not appearing in application launcher after update">
+    fp-appimage-updater extracts `.desktop` files and icons from the AppImage
+    and installs them under `~/.local/share/applications/` and
+    `~/.local/share/icons/`. If an app does not appear in your launcher after
+    installing or updating, check the following:
+
+    **Ensure desktop integration is enabled.** In `config.yml`:
+
+    ```yaml
+    manage_desktop_files: true
+    ```
+
+    **Check the per-app recipe.** A recipe with `integration: false` skips
+    desktop file extraction entirely:
+
+    ```yaml
+    name: my-app
+    integration: false  # <-- disables desktop integration for this app
+    strategy:
+      ...
+    ```
+
+    Remove or set `integration: true` to re-enable it, then run `update` again.
+
+    **Refresh the desktop database manually.** Some desktop environments do not
+    watch `~/.local/share/applications/` for changes automatically:
+
+    ```bash
+    update-desktop-database ~/.local/share/applications
+    ```
+  </Accordion>
+
+  <Accordion title="Rate limit errors from GitHub">
+    GitHub's unauthenticated API allows 60 requests per hour. You can work
+    around this in a few ways:
+
+    **Enable proxy fallback** (enabled by default, but check your config):
+
+    ```yaml
+    github_proxy: true
+    github_proxy_prefix: "all"
+    ```
+
+    **Skip the cooldown window.** If you've been rate-limited, fp-appimage-updater
+    remembers the retry window and skips affected apps until it expires. You can
+    check the current status with:
+
+    ```bash
+    fp-appimage-updater check
+    ```
+
+    To ignore the cooldown and attempt all apps immediately:
+
+    ```yaml
+    respect_rate_limits: false
+    ```
+
+    See [GitHub proxy](/guides/github-proxy) for a full explanation of proxy
+    configuration options.
+  </Accordion>
+
+  <Accordion title="Download is slow or keeps stalling">
+    **Check HTTP range support.** The `check` command reports whether the
+    server supports segmented (range) downloads:
+
+    ```bash
+    fp-appimage-updater check my-app
+    ```
+
+    If the output shows that range support is unavailable, disable segmented
+    downloads for that app:
+
+    ```yaml
+    name: my-app
+    segmented_downloads: false
+    strategy:
+      ...
+    ```
+
+    Or disable it globally in `config.yml`:
+
+    ```yaml
+    segmented_downloads: false
+    ```
+
+    **Check zsync availability.** If a recipe uses zsync for delta updates,
+    the `zsync` binary must be on your `PATH`. Confirm with:
+
+    ```bash
+    fp-appimage-updater doctor
+    ```
+
+    The `zsync_binary` check will warn if `zsync` is not found. Install it
+    with your distribution's package manager (`sudo dnf install zsync`,
+    `sudo apt install zsync`, etc.) and retry.
+  </Accordion>
+
+  <Accordion title="Recipe fails to parse / validate errors">
+    **Run validate for details:**
+
+    ```bash
+    fp-appimage-updater validate
+    ```
+
+    For a single app:
+
+    ```bash
+    fp-appimage-updater validate my-app
+    ```
+
+    Common causes:
+
+    - **Wrong `strategy` tag value.** The tag must be lowercase: `forge`,
+      `direct`, or `script`. YAML is case-sensitive.
+
+    - **Incorrect `check_method` value.** The `check_method` field uses
+      kebab-case. Valid values are `etag` and `last-modified`:
+
+      ```yaml
+      strategy:
+        strategy: direct
+        url: "https://example.com/app.AppImage"
+        check_method: last-modified   # correct
+      # check_method: last_modified   # incorrect
+      ```
+
+    - **YAML indentation errors.** Each level must be consistently indented.
+      The `strategy:` block nests the inner `strategy:` key one level deeper:
+
+      ```yaml
+      strategy:         # outer key on app config
+        strategy: forge # inner key identifying the resolver
+        repository: https://github.com/example/app
+        asset_match: "*.AppImage"
+      ```
+  </Accordion>
+
+  <Accordion title="`fp-appimage-updater` not found after installation">
+    The install script places the binary in `~/.local/bin/`. If your shell
+    cannot find the command, `~/.local/bin` is likely not in your `PATH`.
+
+    Add it to your shell's startup file:
+
+    ```bash
+    # ~/.bashrc or ~/.zshrc
+    export PATH="$HOME/.local/bin:$PATH"
+    ```
+
+    Then reload your shell:
+
+    ```bash
+    source ~/.bashrc   # or source ~/.zshrc
+    ```
+
+    Verify the binary is present:
+
+    ```bash
+    ls ~/.local/bin/fp-appimage-updater
+    ```
+  </Accordion>
+
+  <Accordion title="Self-update fails">
+    The built-in self-update checks the GitLab Releases API for a newer
+    version. If it fails:
+
+    **Check API availability.** A temporary network issue or rate limit can
+    cause the check to fail. Wait a moment and try again.
+
+    **Try a release candidate.** If the stable release check fails, pass
+    `--pre-release` to also consider release candidates:
+
+    ```bash
+    fp-appimage-updater self-update --pre-release
+    ```
+
+    **Download manually.** If the self-update mechanism is not working, you
+    can replace the binary manually. Download the latest release from the
+    [GitLab releases page](https://gitlab.com/fpsys/fp-appimage-updater/-/releases),
+    then:
+
+    ```bash
+    chmod +x fp-appimage-updater.x64
+    mv fp-appimage-updater.x64 ~/.local/bin/fp-appimage-updater
+    ```
+  </Accordion>
+
+  <Accordion title="`doctor` command shows missing directories">
+    The `doctor` command checks that all expected paths exist:
+
+    ```bash
+    fp-appimage-updater doctor
+    ```
+
+    If `config_dir`, `apps_dir`, or `global_config` are reported as missing,
+    run `init --global` to create the configuration structure:
+
+    ```bash
+    fp-appimage-updater init --global
+    ```
+
+    This creates `~/.config/fp-appimage-updater/`, the `apps/` subdirectory,
+    and a starter `config.yml`. It does not overwrite any existing files unless
+    you pass `--force`.
+
+    If `state_dir` is missing, it is created automatically on the first
+    successful `update` run.
+
+    Also verify that the `storage_dir` defined in `config.yml` exists and is
+    writable:
+
+    ```bash
+    mkdir -p ~/.local/bin/AppImages
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Getting more help
+
+If you cannot resolve an issue with the steps above, open an issue on GitLab
+with the output of `fp-appimage-updater doctor` and `fp-appimage-updater validate`
+attached.
+
+<Card title="Open an issue" icon="circle-exclamation" href="https://gitlab.com/fpsys/fp-appimage-updater/-/issues">
+  Report a bug or ask a question on the GitLab issue tracker.
+</Card>

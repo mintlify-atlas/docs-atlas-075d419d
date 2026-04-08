@@ -1,97 +1,74 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "fp-appimage-updater"
+description: "A declarative, single-binary AppImage manager for Linux. Define your apps in YAML, let the updater handle the rest."
 ---
 
-## Setting up
+fp-appimage-updater is a fast, under-1MB CLI tool written in Rust that manages, updates, and desktop-integrates AppImages through declarative YAML recipes. It runs entirely in user-space — no root required — and works seamlessly on immutable and atomic Linux distributions.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install via COPR, quick-install script, or pre-built binary
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Write your first recipe and update your first AppImage in minutes
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="CLI Reference" icon="terminal" href="/cli/commands">
+    Complete reference for every command and flag
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Update Strategies" icon="arrows-rotate" href="/configuration/update-strategies">
+    Forge, direct, and script-based update resolvers
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Why fp-appimage-updater?
 
-Everything you need to create world-class documentation.
+Managing AppImages manually means tracking download pages, checking for new releases, redownloading entire files, and updating desktop entries by hand. fp-appimage-updater automates all of it from a single YAML file per app.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={2}>
+  <Card title="Declarative recipes" icon="file-code">
+    Each app is a YAML file in `~/.config/fp-appimage-updater/apps/`. Check it into your dotfiles and reproduce your entire AppImage setup on any machine.
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Delta downloads" icon="bolt">
+    Uses `zsync` when available so only changed bytes are downloaded, saving bandwidth on large AppImages.
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Desktop integration" icon="desktop">
+    Automatically extracts `.desktop` manifests and icons from the AppImage and installs them into your application menu.
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
+  <Card title="Immutable Linux ready" icon="shield-check">
+    Operates entirely in user-space (`~/.local/`). No root, no system writes — works on Fedora Silverblue, NixOS, and any atomic distro.
   </Card>
-</Columns>
+</CardGroup>
 
-## Need inspiration?
+## Get started in three steps
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Steps>
+  <Step title="Install the binary">
+    Use the quick-install script for any Linux distribution:
+
+    ```bash
+    curl -sL fau.fpt.icu/i | bash
+    ```
+  </Step>
+  <Step title="Initialize and write a recipe">
+    Create the global config and scaffold your first app recipe:
+
+    ```bash
+    fp-appimage-updater init --global
+    fp-appimage-updater init --app hydra --strategy forge
+    ```
+
+    Then edit `~/.config/fp-appimage-updater/apps/hydra.yml` to point at the right repository and asset.
+  </Step>
+  <Step title="Update your apps">
+    Check for updates across all configured apps:
+
+    ```bash
+    fp-appimage-updater check
+    fp-appimage-updater update
+    ```
+  </Step>
+</Steps>
+
+<Tip>
+  Enable the systemd background timer during installation to have fp-appimage-updater automatically check for updates every 12 hours without any manual intervention.
+</Tip>

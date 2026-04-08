@@ -1,0 +1,66 @@
+{
+  "projectType": "cli-tool",
+  "projectName": "fp-appimage-updater",
+  "projectDescription": "A declarative, single-binary AppImage manager for Linux that uses YAML recipes to automate downloading, updating, and desktop integration of AppImages.",
+  "theme": "aspen",
+  "primaryColor": "#fb6c24",
+  "lightColor": "#fba224",
+  "darkColor": "#2f2e6d",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "installation", "quickstart"]
+          },
+          {
+            "group": "Configuration",
+            "pages": ["configuration/global-config", "configuration/app-recipes", "configuration/update-strategies"]
+          },
+          {
+            "group": "CLI Reference",
+            "pages": ["cli/commands", "cli/global-options", "cli/json-output"]
+          },
+          {
+            "group": "Automation",
+            "pages": ["automation/systemd-timers", "automation/desktop-integration"]
+          },
+          {
+            "group": "Guides",
+            "pages": ["guides/dotfiles-integration", "guides/immutable-linux", "guides/github-proxy", "guides/troubleshooting"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Declarative YAML-based app recipes for fully reproducible AppImage management",
+    "Three update strategies: forge (GitHub/GitLab releases), direct (ETag/Last-Modified), and custom shell scripts",
+    "Delta downloads via zsync for bandwidth-efficient updates",
+    "Segmented HTTP range downloads for large AppImages",
+    "Parallel update checks with provider-aware concurrency caps",
+    "Automatic desktop integration: extracts .desktop files and icons from AppImages",
+    "Rate-limit cooldown tracking to avoid hammering API endpoints",
+    "GitHub proxy fallback to bypass API rate limits",
+    "Systemd timer for automated background updates",
+    "Self-update capability — the binary updates itself",
+    "Under 1MB single binary, works in user-space on immutable Linux distros"
+  ],
+  "publicApiSurface": [
+    "fp-appimage-updater init --global",
+    "fp-appimage-updater init --app <name> --strategy <direct|forge|script>",
+    "fp-appimage-updater validate [app-name]",
+    "fp-appimage-updater doctor",
+    "fp-appimage-updater list",
+    "fp-appimage-updater check [app-name]",
+    "fp-appimage-updater update [app-name]",
+    "fp-appimage-updater remove [app-name] [-a|--all]",
+    "fp-appimage-updater self-update [--pre-release]",
+    "fp-appimage-updater completion [shell]",
+    "GlobalConfig: storage_dir, symlink_dir, naming_format, manage_desktop_files, create_symlinks, segmented_downloads, respect_rate_limits, github_proxy, github_proxy_prefix",
+    "AppConfig: name, strategy, zsync, integration, create_symlink, segmented_downloads, respect_rate_limits, github_proxy, github_proxy_prefix, storage_dir",
+    "StrategyConfig: forge { repository, asset_match }, direct { url, check_method }, script { script_path }"
+  ]
+}

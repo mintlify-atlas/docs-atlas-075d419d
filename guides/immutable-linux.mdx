@@ -1,0 +1,129 @@
+---
+title: "Immutable Linux"
+description: "Use fp-appimage-updater on atomic and immutable distributions without root or system writes."
+keywords: ["immutable", "atomic", "Silverblue", "Kinoite", "NixOS", "SteamOS", "MicroOS", "ostree", "user-space"]
+---
+
+fp-appimage-updater is designed for user-space operation. It never writes to
+`/usr`, `/opt`, or any other system directory, which makes it a natural fit for
+immutable and atomic Linux distributions where the root filesystem is read-only.
+
+## Why it works on immutable distros
+
+Every path fp-appimage-updater touches is under `~/.local/` or `~/.config/`:
+
+| Purpose | Default path |
+|---------|-------------|
+| AppImage binaries | `~/.local/bin/AppImages/` |
+| Symlinks | `~/.local/bin/` |
+| Desktop files | `~/.local/share/applications/` |
+| Icons | `~/.local/share/icons/` |
+| State cache | `~/.local/state/fp-appimage-updater/` |
+| Recipes | `~/.config/fp-appimage-updater/apps/` |
+
+None of these paths require elevated privileges, overlayfs access, or a mutable
+system partition.
+
+## Compatible distributions
+
+fp-appimage-updater has been used on:
+
+- **Fedora Silverblue, Kinoite, Sericea** — ostree-based Fedora variants
+- **openSUSE MicroOS and Aeon** — transactional-update based
+- **SteamOS** — immutable Arch-based
+- **NixOS** — purely functional, declarative system
+- Any distribution where `/usr` is read-only or managed by a package manager you
+  want to keep clean
+
+If the system can run a user-space binary, fp-appimage-updater works.
+
+## Installation on immutable distributions
+
+Use the quick-install script, which automatically detects an immutable
+environment and installs to `~/.local/bin/` without any flags:
+
+```bash
+curl -sL fau.fpt.icu/i | bash
+```
+
+The script detects immutability by checking for `/run/ostree-booted` or
+testing whether `/usr/bin` is writable. On an immutable system it always falls
+back to user-scope installation.
+
+<Warning>
+  Do not pass `--system` on an immutable distribution. The install script
+  checks for a read-only `/usr` and will exit with an error if you try:
+
+  ```
+  [ERROR] You requested --system, but the system is immutable or /usr/bin
+          is read-only. Aborting.
+  ```
+
+  The `--system` flag is only meaningful on conventional mutable distributions
+  where you have write access to `/usr/bin`.
+</Warning>
+
+After installation, add `~/.local/bin` to your `PATH` if it is not already
+there. The install script will warn you if it is missing:
+
+```bash
+# Add to ~/.bashrc or ~/.zshrc
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+## Recommended configuration
+
+The defaults already respect user-space constraints. A minimal `config.yml`
+that makes everything explicit:
+
+```yaml
+storage_dir: ~/.local/bin/AppImages
+symlink_dir: ~/.local/bin
+manage_desktop_files: true
+create_symlinks: true
+segmented_downloads: true
+```
+
+Setting `create_symlinks: true` combined with `symlink_dir: ~/.local/bin`
+means each installed AppImage gets a plain symlink in `~/.local/bin/`, making
+it launchable by name from the terminal without knowing the full storage path.
+Ensure `~/.local/bin` is on your `PATH` for this to work.
+
+## Desktop integration
+
+`manage_desktop_files: true` (the default) extracts the `.desktop` manifest
+and icons from the AppImage itself and installs them under
+`~/.local/share/applications/` and `~/.local/share/icons/`. This is enough for
+most desktop environments to pick up the app in their application launchers
+without any system-level registration.
+
+If your launcher does not refresh automatically, run:
+
+```bash
+update-desktop-database ~/.local/share/applications
+```
+
+## Automatic background updates
+
+The install script installs a user-scoped systemd timer by default:
+
+```bash
+# Check the timer status
+systemctl --user status fp-appimage-updater.timer
+
+# View recent logs
+journalctl --user -u fp-appimage-updater.service -n 50
+```
+
+Because the timer runs under `--user`, it does not require root and is
+unaffected by system updates or OS image rebuilds. Never use `sudo` when
+managing these services.
+
+<Note>
+  The Fedora COPR package (`sudo dnf copr enable fptbb/fp-appimage-updater`)
+  installs fp-appimage-updater system-wide under `/usr/bin/`. This is fine for
+  conventional Fedora Workstation or openSUSE Leap, where the system is mutable.
+  On Fedora Silverblue, Kinoite, or any ostree-based variant, prefer the
+  quick-install script so the binary lands in user-space and is not managed by
+  the read-only system image.
+</Note>

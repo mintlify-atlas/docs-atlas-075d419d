@@ -1,0 +1,97 @@
+---
+title: "Desktop integration"
+description: "Automatic .desktop entries and icons extracted from AppImages"
+---
+
+When desktop integration is enabled, `fp-appimage-updater` extracts the `.desktop` file and icons directly from each AppImage and installs them into your XDG data directories. This makes your AppImages appear in application launchers like GNOME Shell, KDE Plasma, and Rofi without any manual setup.
+
+<Note>
+  Desktop integration relies on the AppImage's built-in `--appimage-extract` command. Most modern AppImages support this. If an AppImage does not, integration is skipped with a warning and the app still downloads and runs normally.
+</Note>
+
+## What happens during integration
+
+For each app with integration enabled, the updater:
+
+1. Runs `<appimage> --appimage-extract` into a temporary directory to unpack `squashfs-root/`.
+2. Finds the best available icon — SVG is preferred over PNG.
+3. Copies the icon to a `.icons/` directory alongside the AppImage binary.
+4. Finds the `.desktop` file in the extracted root.
+5. Rewrites three fields to absolute paths:
+   - `Exec=` — updated to the full path of the AppImage, preserving any original arguments (e.g. `--no-sandbox %U`).
+   - `TryExec=` — set to the full path of the AppImage.
+   - `Icon=` — set to the full path of the copied icon file.
+6. Writes the rewritten `.desktop` file to `~/.local/share/applications/<name>.desktop`.
+7. Removes the temporary extraction directory.
+
+## Example: before and after
+
+A `.desktop` file as it exists inside a typical AppImage:
+
+```ini Before (inside the AppImage)
+[Desktop Entry]
+Name=Hydra Launcher
+Exec=hydra --no-sandbox %U
+TryExec=hydra
+Icon=hydra
+Type=Application
+Categories=Game;
+```
+
+After `fp-appimage-updater` rewrites and installs it:
+
+```ini After (~/.local/share/applications/hydra.desktop)
+[Desktop Entry]
+Name=Hydra Launcher
+Exec=/home/you/.local/bin/AppImages/hydra.AppImage --no-sandbox %U
+TryExec=/home/you/.local/bin/AppImages/hydra.AppImage
+Icon=/home/you/.local/bin/AppImages/.icons/hydra.svg
+Type=Application
+Categories=Game;
+```
+
+The original arguments (`--no-sandbox %U`) are preserved verbatim. Only the executable path at the start of `Exec=` is replaced.
+
+## Configuration
+
+Integration can be toggled globally and overridden per app.
+
+**Global config** (`~/.config/fp-appimage-updater/config.yml`):
+
+```yaml
+manage_desktop_files: true  # enabled by default
+```
+
+**Per-app recipe** (`~/.config/fp-appimage-updater/apps/<name>.yml`):
+
+```yaml
+name: hydra
+integration: false  # disable for this app only
+strategy:
+  strategy: forge
+  repository: https://github.com/hydralauncher/hydra
+  asset_match: "hydralauncher-*.AppImage"
+```
+
+The per-app `integration` field takes precedence over the global `manage_desktop_files` setting. Set it to `true` to force integration on even if the global flag is off, or `false` to opt a single app out.
+
+## Cleanup on remove
+
+Running `fp-appimage-updater remove <name>` deletes everything the integrator installed:
+
+- The AppImage binary
+- The symlink in `~/.local/bin/` (if one was created)
+- `~/.local/share/applications/<name>.desktop`
+- `<storage-dir>/.icons/<name>.png` and `<storage-dir>/.icons/<name>.svg`
+
+```bash
+# Remove a single app and all its desktop artifacts
+fp-appimage-updater remove hydra
+
+# Remove all installed apps
+fp-appimage-updater remove -a
+```
+
+<Tip>
+  If an app doesn't appear in your launcher immediately after installation or update, run `update-desktop-database ~/.local/share/applications` to force the launcher to rescan the applications directory. Most desktop environments do this automatically, but some require a manual trigger or a session restart.
+</Tip>

@@ -1,0 +1,81 @@
+---
+title: "Introduction"
+description: "A declarative, user-space AppImage manager for Linux — YAML-driven, root-free, and designed for dotfiles."
+---
+
+fp-appimage-updater is a fast, single-binary CLI tool written in Rust that manages, updates, and desktop-integrates AppImages entirely through declarative YAML recipes. It operates strictly in user-space, meaning it never needs root access, and works seamlessly on immutable and atomic Linux distributions like Fedora Silverblue, Bazzite, and NixOS.
+
+<Note>
+  fp-appimage-updater never requires root. Every file it touches lives under your home directory — AppImages in `~/.local/`, config in `~/.config/`, desktop entries in `~/.local/share/applications/`. It is safe to use on any Linux system, including strictly immutable ones.
+</Note>
+
+## Key features
+
+<CardGroup cols={2}>
+  <Card title="Declarative recipes" icon="file-code" href="/configuration/app-recipes">
+    Each app is a single YAML file. Define the app name, update strategy, and asset pattern — the updater handles the rest.
+  </Card>
+  <Card title="Three update strategies" icon="arrows-rotate" href="/configuration/update-strategies">
+    Resolve updates via Forge releases (GitHub/GitLab), direct download URLs with ETag or Last-Modified checks, or a custom shell script.
+  </Card>
+  <Card title="Delta downloads" icon="bolt" href="/configuration/global-config">
+    Uses `zsync` when available to download only the changed bytes of an AppImage, saving bandwidth on large files.
+  </Card>
+  <Card title="Segmented downloads" icon="server" href="/configuration/global-config">
+    Splits large direct downloads into parallel HTTP ranges when the server supports them. Enabled by default.
+  </Card>
+  <Card title="Desktop integration" icon="desktop" href="/automation/desktop-integration">
+    Extracts `.desktop` manifests and icons directly from the AppImage and installs them into your application menu automatically.
+  </Card>
+  <Card title="Parallel operations" icon="layer-group" href="/cli/commands">
+    `check` and `update` run concurrently across all configured apps, with provider-aware rate caps to avoid hammering a single host.
+  </Card>
+  <Card title="Rate-limit cooldowns" icon="clock" href="/configuration/global-config">
+    Tracks rate-limit retry windows per app and skips them on subsequent runs until the window expires, unless you opt out.
+  </Card>
+  <Card title="GitHub proxy fallback" icon="shield" href="/guides/github-proxy">
+    Optional proxy support bypasses GitHub API rate limits for metadata lookups without proxying the actual asset download.
+  </Card>
+</CardGroup>
+
+## Architecture overview
+
+fp-appimage-updater is built around a few core design decisions:
+
+**File-system state.** There is no database. All app definitions are YAML files in `~/.config/fp-appimage-updater/apps/`. Version state and ETags are stored in a local JSON cache under `~/.local/state/fp-appimage-updater/`. Adding or removing an app is as simple as creating or deleting its YAML file.
+
+**Single binary.** The entire tool ships as one self-contained executable with no runtime dependencies beyond optional tooling like `zsync`. Drop it anywhere on your `PATH` and it works.
+
+**YAML-driven.** No interactive wizards. Every behavior — storage paths, symlinks, desktop integration, proxy settings — is controlled through configuration files. This makes the tool fully scriptable and reproducible.
+
+**User-space only.** All writes go to `~/.local/` and `~/.config/`. The tool never touches `/usr/`, `/etc/`, or any system directory, making it compatible with immutable Linux distributions out of the box.
+
+### Configuration layout
+
+```
+~/.config/fp-appimage-updater/
+├── config.yml                # Global settings (paths, integration, downloads)
+└── apps/
+    ├── hydra-launcher.yml    # Recipe using the forge strategy (GitHub/GitLab)
+    └── whatpulse.yml         # Recipe using the direct strategy (ETag check)
+```
+
+## Designed for dotfiles
+
+Because all configuration is plain YAML files in a well-known XDG directory, you can version your entire AppImage setup in your dotfiles repository. Clone your dotfiles on a new machine, run `fp-appimage-updater update`, and all your AppImages are installed and desktop-integrated — no manual steps.
+
+This makes fp-appimage-updater a natural fit for:
+- Dotfiles managed with `stow`, `chezmoi`, `yadm`, or any other tool
+- Immutable distros where system-level package management is restricted
+- Reproducible desktop setups across multiple machines
+
+## Get started
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install via COPR, the quick-install script, a pre-built binary, or build from source.
+  </Card>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Write your first recipe and update your first AppImage in minutes.
+  </Card>
+</CardGroup>

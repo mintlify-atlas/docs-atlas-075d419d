@@ -1,0 +1,169 @@
+---
+title: "Installation"
+description: "Install fp-appimage-updater on any Linux distribution — including immutable and atomic distros."
+---
+
+fp-appimage-updater v1.3.0 is a single self-contained binary that runs entirely in user-space. Choose the installation method that best fits your distribution.
+
+<Tabs>
+  <Tab title="COPR (Fedora / OpenSUSE)">
+    The official COPR repository provides native RPM packages for Fedora and OpenSUSE. This is the recommended method for RPM-based distributions because the package manager handles updates automatically.
+
+    <Steps>
+      <Step title="Enable the COPR repository">
+        ```bash
+        sudo dnf copr enable fptbb/fp-appimage-updater
+        ```
+      </Step>
+      <Step title="Install the package">
+        ```bash
+        sudo dnf install fp-appimage-updater
+        ```
+      </Step>
+      <Step title="Verify the installation">
+        ```bash
+        fp-appimage-updater --version
+        ```
+      </Step>
+    </Steps>
+
+    To update in the future, use your package manager as normal:
+
+    ```bash
+    sudo dnf upgrade fp-appimage-updater
+    ```
+  </Tab>
+
+  <Tab title="Quick install script">
+    The install script works on any Linux distribution, including immutable and atomic systems. It downloads the correct pre-built binary for your architecture, verifies the SHA-256 checksum, and optionally configures a systemd background timer.
+
+    **Default user-wide installation** — installs to `~/.local/bin/` and sets up a user systemd timer:
+
+    ```bash
+    curl -sL fau.fpt.icu/i | bash
+    ```
+
+    **Skip the systemd background timer** — installs only the binary:
+
+    ```bash
+    curl -sL fau.fpt.icu/i | bash -s -- --no-systemd
+    ```
+
+    **System-wide installation** — installs to `/usr/bin/` and sets up a system systemd timer:
+
+    ```bash
+    curl -sL fau.fpt.icu/i | sudo bash -s -- --system
+    ```
+
+    **Uninstall** — removes the binary and disables any running timers:
+
+    ```bash
+    curl -sL fau.fpt.icu/i | bash -s -- --uninstall
+    ```
+
+    <Warning>
+      The `--system` flag installs to `/usr/bin/` and requires write access to system directories. It will be rejected automatically if the script detects an immutable filesystem (e.g. an OSTree-based distro). Use the default user-wide installation on immutable systems.
+    </Warning>
+
+    <Tip>
+      If `~/.local/bin/` is not in your `PATH`, the script will print a reminder with the exact command to add it. For bash users:
+
+      ```bash
+      echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+      ```
+
+      For zsh users:
+
+      ```bash
+      echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
+      ```
+    </Tip>
+
+    The script automatically detects your CPU architecture (`x86_64` or `aarch64`) and downloads the matching binary. It also checks for a conflicting installation from the other scope (user vs. system) and cleans it up before proceeding.
+  </Tab>
+
+  <Tab title="Pre-built binaries">
+    You can download the compiled binaries directly from the releases page and place them anywhere on your `PATH`.
+
+    <Steps>
+      <Step title="Download the binary">
+        Go to the [GitLab releases page](https://gitlab.com/fpsys/fp-appimage-updater/-/releases) and download the binary for your architecture:
+
+        - `fp-appimage-updater.x64` — for `x86_64` systems
+        - `fp-appimage-updater.ARM` — for `aarch64` systems
+      </Step>
+      <Step title="Move and make it executable">
+        ```bash
+        mv fp-appimage-updater.x64 ~/.local/bin/fp-appimage-updater
+        chmod +x ~/.local/bin/fp-appimage-updater
+        ```
+      </Step>
+      <Step title="Verify the installation">
+        ```bash
+        fp-appimage-updater --version
+        ```
+      </Step>
+    </Steps>
+
+    <Tip>
+      If `~/.local/bin/` is not on your `PATH`, add it to your shell profile:
+
+      ```bash
+      echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+      ```
+    </Tip>
+
+    The binary is fully self-contained with no runtime dependencies. It functions as an isolated, standalone executable and supports in-place self-updates via `fp-appimage-updater self-update`.
+  </Tab>
+
+  <Tab title="Build from source">
+    Building from source requires Rust (installed via `rustup`) and `just`.
+
+    <Steps>
+      <Step title="Install prerequisites">
+        Install Rust via `rustup` if you haven't already:
+
+        ```bash
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+        ```
+
+        Install `just`:
+
+        ```bash
+        cargo install just
+        ```
+      </Step>
+      <Step title="Clone the repository">
+        ```bash
+        git clone https://gitlab.com/fpsys/fp-appimage-updater.git
+        cd fp-appimage-updater
+        ```
+      </Step>
+      <Step title="Build the binary">
+        ```bash
+        just build-linux-x64
+        ```
+
+        The compiled binary is placed in `./build/fp-appimage-updater.x64`.
+      </Step>
+      <Step title="Install to user PATH">
+        ```bash
+        just manual-install
+        ```
+
+        This copies the binary to `~/.local/bin/` and activates the background systemd timer.
+      </Step>
+      <Step title="Verify the installation">
+        ```bash
+        fp-appimage-updater --version
+        ```
+      </Step>
+    </Steps>
+
+    For full development environment setup, code architecture details, and pull request guidelines, see the [CONTRIBUTING](https://gitlab.com/fpsys/fp-appimage-updater/-/blob/main/CONTRIBUTING.md) guide.
+  </Tab>
+</Tabs>
+
+## Next steps
+
+Once installed, proceed to the [Quickstart](/quickstart) to write your first app recipe and run your first update.

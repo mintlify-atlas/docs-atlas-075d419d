@@ -1,0 +1,63 @@
+---
+title: "Global options"
+description: "Options available to every fp-appimage-updater command."
+---
+
+Global options are placed **before** the subcommand name and apply to every command:
+
+```bash
+fp-appimage-updater [GLOBAL OPTIONS] <COMMAND> [COMMAND OPTIONS]
+```
+
+<ParamField path="-c, --config" type="string">
+  Override the default configuration directory. Accepts any valid filesystem path. When omitted, fp-appimage-updater reads from `~/.config/fp-appimage-updater/`.
+
+  ```bash
+  fp-appimage-updater --config ~/dotfiles/appimages check
+  ```
+</ParamField>
+
+<ParamField path="--json" type="boolean">
+  Emit machine-readable JSON to stdout instead of the default human-readable tables and status lines. Supported by `init`, `validate`, `doctor`, `list`, `check`, `update`, and `remove`.
+
+  See [JSON output](/cli/json-output) for the full schema reference.
+
+  ```bash
+  fp-appimage-updater --json check
+  ```
+</ParamField>
+
+<ParamField path="-h, --help" type="boolean">
+  Print the help text listing all commands and global options, then exit.
+
+  ```bash
+  fp-appimage-updater --help
+  ```
+</ParamField>
+
+<ParamField path="-V, --version" type="boolean">
+  Print the current version number and exit.
+
+  ```bash
+  fp-appimage-updater --version
+  ```
+</ParamField>
+
+## Usage examples
+
+Global options can be combined with any subcommand:
+
+```bash
+# Check for updates and emit JSON output
+fp-appimage-updater --json check
+
+# Run doctor against an alternate config directory
+fp-appimage-updater --config /tmp/test-config doctor
+
+# List apps from a custom config path and emit JSON
+fp-appimage-updater --config ~/dotfiles/appimages --json list
+```
+
+<Tip>
+  Use `-c` / `--config` to point at a separate directory when testing new recipes or experimenting with configuration changes without affecting your live setup. Point it at a temporary directory and run `init`, `validate`, and `doctor` safely without touching `~/.config/fp-appimage-updater/`.
+</Tip>

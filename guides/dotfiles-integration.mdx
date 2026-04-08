@@ -1,0 +1,151 @@
+---
+title: "Dotfiles integration"
+description: "Version-control your AppImage setup with dotfiles and reproduce it on any machine."
+keywords: ["dotfiles", "version control", "git", "symlink", "config", "recipes"]
+---
+
+fp-appimage-updater is built around plain files. Every app is a YAML recipe under
+`~/.config/fp-appimage-updater/apps/`, and the global config lives at
+`~/.config/fp-appimage-updater/config.yml`. Because there is no database or
+registry, checking those files into a dotfiles repository is all you need to
+reproduce your full AppImage setup on any machine.
+
+## What to commit and what to skip
+
+| Commit | Skip |
+|--------|------|
+| `config.yml` | AppImage binaries (`~/.local/bin/AppImages/`) |
+| `apps/*.yml` | State cache (`~/.local/state/fp-appimage-updater/`) |
+| Custom resolver scripts (`apps/*/resolver.sh`) | Extracted icons and desktop files |
+
+The state cache is a local JSON store that tracks installed versions, ETags, and
+Last-Modified headers. It is regenerated on the next `update` run, so there is
+no need to commit it.
+
+## Recommended directory layout
+
+A typical dotfiles repo that includes fp-appimage-updater recipes looks like this:
+
+```
+~/dotfiles/
+├── fp-appimage-updater/
+│   ├── config.yml
+│   └── apps/
+│       ├── hydra-launcher.yml
+│       ├── whatpulse.yml
+│       └── hayase/
+│           ├── app.yml
+│           └── resolver.sh
+└── ...other dotfiles...
+```
+
+The simplest integration is a single symlink that replaces the entire config
+directory:
+
+```bash
+# Back up any existing config first
+mv ~/.config/fp-appimage-updater ~/.config/fp-appimage-updater.bak
+
+# Point the config directory at your dotfiles
+ln -s ~/dotfiles/fp-appimage-updater ~/.config/fp-appimage-updater
+```
+
+After symlinking, fp-appimage-updater reads and writes through the symlink
+transparently. Any changes you make via `init --app` or by editing files
+directly will land in your dotfiles repo.
+
+## Reproduce your setup on a new machine
+
+<Steps>
+  <Step title="Clone your dotfiles">
+    ```bash
+    git clone https://github.com/yourname/dotfiles ~/dotfiles
+    ```
+  </Step>
+  <Step title="Symlink the config directory">
+    ```bash
+    ln -s ~/dotfiles/fp-appimage-updater ~/.config/fp-appimage-updater
+    ```
+  </Step>
+  <Step title="Install fp-appimage-updater">
+    ```bash
+    curl -sL fau.fpt.icu/i | bash
+    ```
+
+    This installs the binary to `~/.local/bin/` and optionally sets up the
+    systemd background timer.
+  </Step>
+  <Step title="Run update">
+    ```bash
+    fp-appimage-updater update
+    ```
+
+    All apps defined in your recipes are downloaded, installed, and
+    desktop-integrated automatically.
+  </Step>
+</Steps>
+
+## Example recipes to commit
+
+**`apps/hydra-launcher.yml`** — GitHub forge strategy:
+
+```yaml
+name: hydra-launcher
+strategy:
+  strategy: forge
+  repository: https://github.com/hydralauncher/hydra
+  asset_match: "hydralauncher-*.AppImage"
+```
+
+**`apps/whatpulse.yml`** — direct download with ETag checking:
+
+```yaml
+name: whatpulse
+strategy:
+  strategy: direct
+  url: "https://releases.whatpulse.org/latest/linux/whatpulse-linux-latest_amd64.AppImage"
+  check_method: etag
+```
+
+**`config.yml`** — global defaults:
+
+```yaml
+storage_dir: ~/.local/bin/AppImages
+symlink_dir: ~/.local/bin
+naming_format: "{name}.AppImage"
+manage_desktop_files: true
+create_symlinks: false
+segmented_downloads: true
+respect_rate_limits: true
+github_proxy: true
+github_proxy_prefix: "all"
+```
+
+## Validating after cloning
+
+Run `doctor` to confirm that the config directory and all recipes parsed
+correctly before your first update:
+
+```bash
+fp-appimage-updater doctor
+fp-appimage-updater validate
+```
+
+If `doctor` reports missing directories, run `init --global` to create them
+while leaving your existing recipe files intact:
+
+```bash
+fp-appimage-updater init --global
+```
+
+<Tip>
+  If you keep your recipes in a non-standard location, pass `--config` to
+  point fp-appimage-updater at that path for any command:
+
+  ```bash
+  fp-appimage-updater --config ~/dotfiles/fp-appimage-updater update
+  ```
+
+  This lets you maintain multiple independent configurations — for example, a
+  personal set and a work set — without touching `~/.config/`.
+</Tip>

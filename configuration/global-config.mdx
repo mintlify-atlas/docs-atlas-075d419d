@@ -1,0 +1,127 @@
+---
+title: "Global configuration"
+description: "Configure storage paths, symlinks, desktop integration, and network behavior globally."
+---
+
+The global configuration file controls default behavior for all apps managed by `fp-appimage-updater`. Any setting here can be overridden per app in an individual [app recipe](/configuration/app-recipes).
+
+## File location
+
+```
+~/.config/fp-appimage-updater/config.yml
+```
+
+If this file does not exist when you first run the tool, it is created automatically with defaults. You can also scaffold it explicitly:
+
+```bash
+fp-appimage-updater init --global
+```
+
+## Fields
+
+### Storage and naming
+
+<ParamField path="storage_dir" type="string" default="~/.local/bin/AppImages">
+  Directory where downloaded AppImage files are stored. The path is expanded, so `~` works as expected.
+</ParamField>
+
+<ParamField path="symlink_dir" type="string" default="~/.local/bin">
+  Directory where symlinks to AppImages are created. Only used when `create_symlinks` is `true`.
+</ParamField>
+
+<ParamField path="naming_format" type="string" default="{name}.AppImage">
+  Filename template for stored AppImages. Use `{name}` as a placeholder for the app's `name` field from its recipe. For example, `{name}.AppImage` produces `whatpulse.AppImage`.
+</ParamField>
+
+### Desktop integration
+
+<ParamField path="manage_desktop_files" type="boolean" default="true">
+  When enabled, `fp-appimage-updater` extracts the `.desktop` manifest and icon directly from the AppImage using `--appimage-extract`, then installs them into `~/.local/share/applications` and `~/.local/share/icons`. Set to `false` to skip desktop integration entirely.
+</ParamField>
+
+<ParamField path="create_symlinks" type="boolean" default="false">
+  When enabled, a symlink pointing to the stored AppImage is created in `symlink_dir`. Useful if you want to invoke apps by name without adding the full storage path to `PATH`.
+</ParamField>
+
+### Download behavior
+
+<ParamField path="segmented_downloads" type="boolean" default="true">
+  Use HTTP range requests to split large AppImage downloads into segments when the server supports it. Speeds up downloads on connections with high throughput.
+</ParamField>
+
+### Rate limiting and proxy
+
+<ParamField path="respect_rate_limits" type="boolean" default="true">
+  When a provider (GitHub, GitLab) returns a rate-limit response, the updater records the retry window and skips that app on subsequent runs until the window expires. Set to `false` to always attempt the request regardless of cached rate-limit state.
+</ParamField>
+
+<ParamField path="github_proxy" type="boolean" default="true">
+  Enable the GitHub API proxy fallback. When the direct GitHub release API request is rate-limited, the updater retries through the configured proxy base URL(s). The actual AppImage download always uses the direct GitHub asset URL — only the metadata lookup goes through the proxy.
+</ParamField>
+
+<ParamField path="github_proxy_prefix" type="string | string[]" default='"all"'>
+  Proxy base URL(s) to use when `github_proxy` is enabled. Accepts:
+
+  - A single URL string: `"https://gh-proxy.com/"`
+  - An array of URL strings tried in order until one succeeds
+  - The string `"all"` to try every compatible proxy built into the tool
+
+  ```yaml
+  # Single proxy
+  github_proxy_prefix: "https://gh-proxy.com/"
+
+  # Multiple proxies, tried in order
+  github_proxy_prefix:
+    - "https://gh-proxy.com/"
+    - "https://corsproxy.io/?"
+    - "https://api.allorigins.win/raw?url="
+
+  # Try all built-in proxies
+  github_proxy_prefix: "all"
+  ```
+</ParamField>
+
+### URL overrides
+
+Use these fields to point the updater at a self-hosted GitHub or GitLab instance, or an API mirror.
+
+<Note>
+  URL templates support the following placeholders:
+
+  - `{account}` — the repository owner or organization
+  - `{repository}` — the repository name
+  - `{repo_path}` — `{account}/{repository}` combined
+  - `{project_path}` — the URL-encoded full project path (GitLab)
+
+  Leave these fields unset to use the public GitHub and GitLab APIs.
+</Note>
+
+<ParamField path="github_release_api_url" type="string">
+  Override the GitHub releases API URL template. Defaults to the public GitHub API when omitted.
+</ParamField>
+
+<ParamField path="github_release_web_url" type="string">
+  Override the GitHub releases web URL template. Defaults to the public GitHub URL when omitted.
+</ParamField>
+
+<ParamField path="gitlab_release_api_url" type="string">
+  Override the GitLab releases API URL template. Defaults to `https://gitlab.com/api/v4/projects/{project_path}/releases/permalink/latest` when omitted.
+</ParamField>
+
+<ParamField path="gitlab_release_web_url" type="string">
+  Override the GitLab releases web URL template. Defaults to the public GitLab URL when omitted.
+</ParamField>
+
+## Full example
+
+```yaml config.yml
+storage_dir: ~/.local/bin/AppImages
+symlink_dir: ~/.local/bin
+naming_format: '{name}.AppImage'
+manage_desktop_files: true
+create_symlinks: false
+segmented_downloads: true
+respect_rate_limits: true
+github_proxy: true
+github_proxy_prefix: https://gh-proxy.com/
+```

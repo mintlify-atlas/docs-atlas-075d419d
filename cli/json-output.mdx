@@ -1,0 +1,260 @@
+---
+title: "JSON output"
+description: "Machine-readable output for scripting and automation."
+---
+
+Add `--json` before any supported subcommand to receive structured JSON on stdout instead of the default human-readable output. The following commands support JSON output: `init`, `validate`, `doctor`, `list`, `check`, `update`, and `remove`.
+
+```bash
+fp-appimage-updater --json <COMMAND>
+```
+
+<Note>
+  JSON output is always written to stdout. Error messages and warnings unrelated to command output (such as unused argument warnings) continue to go to stderr so that piping to `jq` or other tools works without interference.
+</Note>
+
+## Response shapes
+
+Every JSON response includes a `command` field identifying which command produced the output, plus one or more payload fields specific to that command.
+
+### init
+
+```json
+{
+  "command": "init",
+  "created": [
+    "/home/user/.config/fp-appimage-updater/config.yml"
+  ],
+  "skipped": []
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `command` | string | Always `"init"`. |
+| `created` | string[] | Absolute paths of files that were created. |
+| `skipped` | string[] | Absolute paths of files that already existed and were not overwritten. |
+
+### validate
+
+```json
+{
+  "command": "validate",
+  "apps": [
+    {
+      "name": "myapp",
+      "file": "/home/user/.config/fp-appimage-updater/apps/myapp.yml",
+      "status": "valid"
+    },
+    {
+      "name": "brokenapp",
+      "file": "/home/user/.config/fp-appimage-updater/apps/brokenapp.yml",
+      "status": "invalid",
+      "error": "missing field `strategy` at line 3"
+    }
+  ],
+  "error": null
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `command` | string | Always `"validate"`. |
+| `apps[].name` | string \| null | App name parsed from the recipe, or `null` if the file could not be parsed at all. |
+| `apps[].file` | string | Absolute path of the recipe file. |
+| `apps[].status` | string | `"valid"` or `"invalid"`. |
+| `apps[].error` | string \| null | Parse or schema error message. Present only when `status` is `"invalid"`. |
+| `error` | string \| null | Top-level error, such as when the requested app name was not found. |
+
+### doctor
+
+```json
+{
+  "command": "doctor",
+  "checks": [
+    { "name": "config_dir", "status": "ok", "detail": "exists: /home/user/.config/fp-appimage-updater" },
+    { "name": "apps_dir", "status": "ok", "detail": "exists: /home/user/.config/fp-appimage-updater/apps" },
+    { "name": "global_config", "status": "ok", "detail": "exists: /home/user/.config/fp-appimage-updater/config.yml" },
+    { "name": "state_dir", "status": "ok", "detail": "exists: /home/user/.local/state/fp-appimage-updater" },
+    { "name": "parsed_app_recipes", "status": "ok", "detail": "3 valid recipe(s) loaded" },
+    { "name": "invalid_app_recipes", "status": "warn", "detail": "1 invalid recipe(s)" },
+    { "name": "zsync_binary", "status": "warn", "detail": "zsync not found in PATH (delta updates may be unavailable)" }
+  ]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `command` | string | Always `"doctor"`. |
+| `checks[].name` | string | Name of the health check. One of: `config_dir`, `apps_dir`, `global_config`, `state_dir`, `parsed_app_recipes`, `invalid_app_recipes`, `zsync_binary`. |
+| `checks[].status` | string | `"ok"` or `"warn"`. |
+| `checks[].detail` | string | Human-readable detail describing what was found or is missing. |
+
+### list
+
+```json
+{
+  "command": "list",
+  "apps": [
+    {
+      "name": "myapp",
+      "strategy": "Forge",
+      "local_version": "1.2.3",
+      "integration": true,
+      "symlink": false
+    },
+    {
+      "name": "otherapp",
+      "strategy": "Direct",
+      "local_version": null,
+      "integration": true,
+      "symlink": true
+    }
+  ]
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `command` | string | Always `"list"`. |
+| `apps[].name` | string | App name from the recipe. |
+| `apps[].strategy` | string | Update strategy: `"Forge"`, `"Direct"`, or `"Script"`. |
+| `apps[].local_version` | string \| null | Locally installed version, or `null` if not yet installed. |
+| `apps[].integration` | boolean | Whether desktop integration is enabled for this app. |
+| `apps[].symlink` | boolean | Whether a symlink in the symlink directory is enabled for this app. |
+
+### check
+
+```json
+{
+  "command": "check",
+  "apps": [
+    {
+      "name": "myapp",
+      "status": "update_available",
+      "local_version": "1.2.3",
+      "remote_version": "1.3.0",
+      "download_url": "https://github.com/example/myapp/releases/download/v1.3.0/myapp-1.3.0-x86_64.AppImage",
+      "capabilities": ["segmented_downloads"]
+    },
+    {
+      "name": "otherapp",
+      "status": "up_to_date",
+      "local_version": "2.0.1",
+      "remote_version": null,
+      "download_url": null
+    },
+    {
+      "name": "ratedapp",
+      "status": "rate_limited",
+      "local_version": "0.9.0",
+      "remote_version": null,
+      "download_url": null,
+      "rate_limited_until": 1744135200,
+      "capabilities": []
+    }
+  ],
+  "error": null
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `command` | string | Always `"check"`. |
+| `apps[].name` | string | App name. |
+| `apps[].status` | string | `"up_to_date"`, `"update_available"`, `"rate_limited"`, or `"error"`. |
+| `apps[].local_version` | string \| null | Currently installed version. |
+| `apps[].remote_version` | string \| null | Latest version found upstream. Present when `status` is `"update_available"`. |
+| `apps[].download_url` | string \| null | Direct download URL for the update. Present when `status` is `"update_available"`. |
+| `apps[].rate_limited_until` | number \| null | Unix epoch timestamp after which the app will be retried. Present when `status` is `"rate_limited"`. |
+| `apps[].capabilities` | string[] | Resolver hints. Possible values: `"segmented_downloads"` (server supports HTTP ranges), `"etag"` (ETag check method confirmed), `"last_modified"` (Last-Modified check method confirmed). Omitted when empty. |
+| `apps[].error` | string \| null | Error message. Present when `status` is `"error"`. |
+| `error` | string \| null | Top-level error, such as when a requested app name was not found. |
+
+### update
+
+```json
+{
+  "command": "update",
+  "apps": [
+    {
+      "name": "myapp",
+      "status": "updated",
+      "from_version": "1.2.3",
+      "to_version": "1.3.0",
+      "path": "/home/user/.local/bin/AppImages/myapp.AppImage",
+      "duration_seconds": 4.72
+    },
+    {
+      "name": "otherapp",
+      "status": "up_to_date",
+      "from_version": "2.0.1",
+      "to_version": null,
+      "path": "/home/user/.local/bin/AppImages/otherapp.AppImage"
+    }
+  ],
+  "error": null
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `command` | string | Always `"update"`. |
+| `apps[].name` | string | App name. |
+| `apps[].status` | string | `"updated"`, `"up_to_date"`, `"rate_limited"`, or `"error"`. |
+| `apps[].from_version` | string \| null | Version that was installed before this run. |
+| `apps[].to_version` | string \| null | Version that was installed by this run. Present when `status` is `"updated"`. |
+| `apps[].path` | string \| null | Absolute path to the AppImage on disk. |
+| `apps[].rate_limited_until` | number \| null | Unix epoch timestamp for the rate-limit retry window. |
+| `apps[].duration_seconds` | number \| null | Total elapsed time for the download and integration step. Present when `status` is `"updated"`. |
+| `apps[].error` | string \| null | Error message. Present when `status` is `"error"`. |
+| `error` | string \| null | Top-level error, such as when a requested app name was not found. |
+
+### remove
+
+```json
+{
+  "command": "remove",
+  "apps": [
+    {
+      "name": "myapp",
+      "status": "removed"
+    },
+    {
+      "name": "unknown",
+      "status": "not_found",
+      "error": "App not found in configuration."
+    }
+  ],
+  "error": null
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `command` | string | Always `"remove"`. |
+| `apps[].name` | string | App name. |
+| `apps[].status` | string | `"removed"`, `"not_found"`, or `"error"`. |
+| `apps[].error` | string \| null | Error message. Present when `status` is `"error"` or `"not_found"`. |
+| `error` | string \| null | Top-level error when no app name and no `--all` flag were provided. |
+
+## Filtering with jq
+
+Pipe JSON output to `jq` to extract specific fields or filter results.
+
+```bash
+# List app names that have an update available
+fp-appimage-updater --json check | jq '[.apps[] | select(.status == "update_available") | .name]'
+
+# Get only apps that were successfully updated
+fp-appimage-updater --json update | jq '[.apps[] | select(.status == "updated")]'
+
+# Extract just the local version for each app
+fp-appimage-updater --json list | jq '.apps[] | {name, local_version}'
+
+# Check whether any app encountered an error
+fp-appimage-updater --json update | jq 'any(.apps[]; .status == "error")'
+
+# Pretty-print the full doctor report
+fp-appimage-updater --json doctor | jq '.checks[] | "\(.name): \(.status) — \(.detail)"'
+```
